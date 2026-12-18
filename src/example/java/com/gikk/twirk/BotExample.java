@@ -53,7 +53,7 @@ public class BotExample {
 		//Read in winners to Winners Logic
 		FileReader fr=null;
 		try {
-			fr = new FileReader("Winners2.txt");
+			fr = new FileReader("Mana.txt");
 			BufferedReader inStream = new BufferedReader(fr);
 			String inString;
 			while ((inString = inStream.readLine()) != null) {
@@ -129,59 +129,7 @@ public class BotExample {
 			}
 			else
 			{
-				Pair<String,String> listCommand = new Pair<>("!list", "Lists all Commands");
-				Pair<String,String> subCountCommand = new Pair<>("!subcount", "Dumps the subcount to terminal");
-				Pair<String,String> bitCountCommand = new Pair<>("!bitcount", "Dumps the bits to terminal");
-				Pair<String,String> setBitsCommand = new Pair<>("!setbits", "Set the value for bits - Takes Integer");
-				Pair<String,String> setSubsCommand = new Pair<>("!setsubs", "Set the value for subs - Takes Integers separated by comas - 0,0,0,0,0 - Subs,Tier1,Tier2,Tier3,TierPrime - Bad formatting will set all or individual ones to 0");
-
-				ArrayList<Pair<String,String>> commandList = new ArrayList<>();
-				commandList.add(listCommand);
-				commandList.add(subCountCommand);
-				commandList.add(bitCountCommand);
-				commandList.add(setBitsCommand);
-				commandList.add(setSubsCommand);
-				//Any message typed in bot will be posted in twitch chat...
-//				twirk.channelMessage(line);
-				if(line.equals(subCountCommand.getFirst()) ) {
-					System.out.println("**** Current Subs: " + twirk.getSubcount() + " for a value of " + String.format("%.2f",twirk.getSubValue()));
-					System.out.println("**** Tier1Subs: " + twirk.getTier1() + " | Tier2Subs: " + twirk.getTier2() + " | Tier3Subs: " + twirk.getTier3() + " | TierPrimeSubs: " + twirk.getTierPrime());
-				} else if(line.equals(bitCountCommand.getFirst()) ) {
-					System.out.println("**** Current Bits: " + twirk.getCheerCount() + " for a value of " + String.format("%.2f",twirk.getCheervalue()));
-				} else if(line.contains(setBitsCommand.getFirst()) ) {
-					try {
-						String newValue = line.replace(setBitsCommand.getFirst(), "").trim();
-						int cheerCount = twirk.getCheerCount();
-						twirk.setCheerCount(Integer.parseInt(newValue));
-						System.out.println("**** Changed Bits - Current: " + cheerCount + " - New: " + newValue);
-					} catch (Exception e) {
-						System.out.println("**** Command Error - " + e);
-					}
-				} else if (line.contains(setSubsCommand.getFirst())){
-					try {
-						String newValue = line.replace(setSubsCommand.getFirst(), "").trim();
-						String[] values = newValue.split(",");
-						int subcount = twirk.getSubcount();
-						int tier1 = twirk.getTier1();
-						int tier2 = twirk.getTier2();
-						int tier3 = twirk.getTier3();
-						int tierprime = twirk.getTierPrime();
-						twirk.setSubcount(Integer.parseInt(values[0]));
-						twirk.setTier1(Integer.parseInt(values[1]));
-						twirk.setTier2(Integer.parseInt(values[2]));
-						twirk.setTier3(Integer.parseInt(values[3]));
-						twirk.setTier3(Integer.parseInt(values[4]));
-						System.out.println("**** Changed Subs - Current: " + subcount + "," + tier1 + "," + tier2 + "," + tier3 + "," + tierprime + " - New: " + values[0] + "," + values[1] + "," + values[2] + "," + values[3] + "," + values[4] );
-					} catch (Exception e) {
-						System.out.println("**** Command Error - " + e);
-					}
-				} else if (line.equals(listCommand.getFirst())) {
-					commandList.forEach( it ->
-							System.out.println(it.getFirst() + " - " + it.getSecond())
-					);
-				} else {
-					System.out.println("**** Unknown Command ****");
-				}
+				CommandList(line,twirk);
 			}
 		}
 
@@ -211,5 +159,69 @@ public class BotExample {
 	{
 
 		return "";
+	}
+	public static void CommandList(String line, Twirk twirk)
+	{
+		Pair<String,String> listCommand = new Pair<>("!list", "Lists all Commands");
+		Pair<String,String> subCountCommand = new Pair<>("!subcount", "Dumps the subcount to terminal");
+		Pair<String,String> bitCountCommand = new Pair<>("!bitcount", "Dumps the bits to terminal");
+		Pair<String,String> setBitsCommand = new Pair<>("!setbits", "Set the value for bits - Takes Integer");
+		Pair<String,String> setSubsCommand = new Pair<>("!setsubs", "Set the value for subs - Takes Integers separated by comas - 0,0,0,0,0 - Subs,Tier1,Tier2,Tier3,TierPrime - Bad formatting will set all or individual ones to 0");
+		Pair<String,String> TurnWheel = new Pair<>("!TurnWheel","Turn off the spin the wheel feature");
+
+		ArrayList<Pair<String,String>> commandList = new ArrayList<>();
+		commandList.add(listCommand);
+		commandList.add(subCountCommand);
+		commandList.add(bitCountCommand);
+		commandList.add(setBitsCommand);
+		commandList.add(TurnWheel);
+
+		if(line.equals(subCountCommand.getFirst()) ) {
+			System.out.println("**** Current Subs: " + twirk.getSubcount() + " for a value of " + String.format("%.2f",twirk.getSubValue()));
+			System.out.println("**** Tier1Subs: " + twirk.getTier1() + " | Tier2Subs: " + twirk.getTier2() + " | Tier3Subs: " + twirk.getTier3() + " | TierPrimeSubs: " + twirk.getTierPrime());
+		}
+		else if(line.equals(bitCountCommand.getFirst()) ) {
+			System.out.println("**** Current Bits: " + twirk.getCheerCount() + " for a value of " + String.format("%.2f",twirk.getCheervalue()));
+		}
+		else if(line.contains(setBitsCommand.getFirst()) ) {
+			try {
+				String newValue = line.replace(setBitsCommand.getFirst(), "").trim();
+				int cheerCount = twirk.getCheerCount();
+				twirk.setCheerCount(Integer.parseInt(newValue));
+				System.out.println("**** Changed Bits - Current: " + cheerCount + " - New: " + newValue);
+			} catch (Exception e) {
+				System.out.println("**** Command Error - " + e);
+			}
+		} else if (line.contains(setSubsCommand.getFirst())){
+			try {
+				String newValue = line.replace(setSubsCommand.getFirst(), "").trim();
+				String[] values = newValue.split(",");
+				int subcount = twirk.getSubcount();
+				int tier1 = twirk.getTier1();
+				int tier2 = twirk.getTier2();
+				int tier3 = twirk.getTier3();
+				int tierprime = twirk.getTierPrime();
+				twirk.setSubcount(Integer.parseInt(values[0]));
+				twirk.setTier1(Integer.parseInt(values[1]));
+				twirk.setTier2(Integer.parseInt(values[2]));
+				twirk.setTier3(Integer.parseInt(values[3]));
+				twirk.setTier3(Integer.parseInt(values[4]));
+				System.out.println("**** Changed Subs - Current: " + subcount + "," + tier1 + "," + tier2 + "," + tier3 + "," + tierprime + " - New: " + values[0] + "," + values[1] + "," + values[2] + "," + values[3] + "," + values[4] );
+			} catch (Exception e) {
+				System.out.println("**** Command Error - " + e);
+			}
+		}
+		else if (line.equals(listCommand.getFirst())) {
+			commandList.forEach( it ->
+					System.out.println(it.getFirst() + " - " + it.getSecond())
+			);
+		}
+		else if(line.contains(TurnWheel.getFirst()))
+		{
+			//twirk.
+		}
+		else {
+			System.out.println("**** Unknown Command ****");
+		}
 	}
 }

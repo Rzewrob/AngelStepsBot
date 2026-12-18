@@ -141,3 +141,5 @@ dumpTest*
 Dump_*
 /Backup Dumps/
 /Winners.txt
+twitch.exe
+secrets.json

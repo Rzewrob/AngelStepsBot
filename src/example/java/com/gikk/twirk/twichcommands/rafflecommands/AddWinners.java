@@ -50,7 +50,7 @@ public class AddWinners extends CommandExampleBase {
 		}
 
 		// attach a file to FileWriter
-		FileWriter fw=new FileWriter("Winners.txt");
+		FileWriter fw=new FileWriter("Nuslock.txt");
 
 		// read character wise from string and write
 		// into FileWriter

@@ -20,7 +20,8 @@ public class SubPattern extends SubAny {
     public int Tier1 = 0;
     public int Tier2 = 0;
     public int Tier3 = 0;
-
+    public int LastAlertValue = 0;
+    public boolean WheelToggle = false;
     private final Twirk twirk;
 
     public SubPattern(Twirk twirk) {
@@ -105,11 +106,19 @@ public class SubPattern extends SubAny {
             twirk.setTier3(Tier3);
             twirk.setSubcount(SubCount);
             // twirk.channelMessage("Count: " + count);
+//            twirk.channelMessage("SPIN THAT WHEEL @ANGEL_STEPS");
+            LastAlertValue = SubCount;
 
         }
         else
         {
             System.out.println("*****Hmm not recongized tier size debug this?*****");
+        }
+         System.out.println("Sub count = " + SubCount + " % 5 ==" +(SubCount%5));
+        if (SubCount % 5 ==0 && ((SubCount - LastAlertValue) <= 10) && WheelToggle)
+        {
+            LastAlertValue = SubCount;
+            twirk.channelMessage("SPIN THAT WHEEL @ANGEL_STEPS . Total Spins this stream -> " + (SubCount/5));
         }
 
 

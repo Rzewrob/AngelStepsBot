@@ -1,6 +1,14 @@
 {
   "filesPrefix": "Dump_",
-  "filesLocation": "",
+  "filesLocation": "Backup Dumps",
+  "storageMode": "BOTH",
+  "sqlConfig": {
+    "enabled": true,
+    "jdbcUrl": "jdbc:postgresql://localhost:5432/postgres/Angelbot",
+    "usernameEnv": "TWIRK_DB_USER",
+    "passwordEnv": "TWIRK_DB_PASSWORD",
+    "schema": "Angelbot"
+  },
   "fileDefinitions": [
     {
       "id": "Dono",

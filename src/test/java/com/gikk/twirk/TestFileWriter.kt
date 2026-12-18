@@ -4,6 +4,8 @@ import com.crazy.FileWriterV2
 import com.crazy.models.FileDefinition
 import com.crazy.models.FilePatterns
 import com.crazy.models.FileWriterConfigV2
+import com.crazy.models.LogStorageMode
+import com.crazy.models.SqlWriterConfig
 import org.junit.Test
 import java.io.File
 
@@ -34,7 +36,14 @@ class TestFileWriter {
     private val fileDefinitions = mutableListOf<FileDefinition>()
 
 
-    private val config = FileWriterConfigV2("Dump_", "", fileDefinitions, true)
+    private val config = FileWriterConfigV2(
+        filesPrefix = "Dump_",
+        filesLocation = "",
+        storageMode = LogStorageMode.LOCAL_FILE,
+        sqlConfig = SqlWriterConfig(),
+        fileDefinitions = fileDefinitions,
+        extraLogs = true
+    )
 
     private val messages = mutableListOf<String>()
 

@@ -1,6 +1,9 @@
 package com.crazy
 
 import com.crazy.models.FileWriterConfigV2
+import com.crazy.models.LogStorageMode
+import com.crazy.models.ParsedLogEvent
+import com.crazy.models.SqlWriterConfig
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import java.io.File
@@ -13,6 +16,7 @@ class FileWriterV2 { // This is just intended to play around, so don't mind the 
 
     private val now = LocalDateTime.now().toString().replace(":", "")
     private lateinit var config: FileWriterConfigV2
+    private var sqlLogWriter: SqlLogWriter? = null
 
     private var patterns = mutableListOf<String>()
 
@@ -21,12 +25,26 @@ class FileWriterV2 { // This is just intended to play around, so don't mind the 
     fun initFiles(configOverride: FileWriterConfigV2? = null) {
         config = configOverride ?: getConfigFileOrDefaults()
 
+        println("***************************************************")
+        println("** [INIT]: FileWriterV2 Initializing")
+        println("** [INIT]: Storage Mode: ${config.storageMode}")
+        println("** [INIT]: SQL Enabled in Config: ${config.sqlConfig.enabled}")
+        println("***************************************************")
+
+        if (config.storageMode == LogStorageMode.SQL || config.storageMode == LogStorageMode.BOTH) {
+            println("** [INIT]: Attempting to initialize SQL writer...")
+            sqlLogWriter = SqlLogWriter(config.sqlConfig)
+            sqlLogWriter?.init()
+        }
+
         config.fileDefinitions.removeIf { !it.active }
 
-        config.fileDefinitions.forEach {
-            if (it.active) {
-                val newFileName = createFile(it.fileName, it.fileExtension, it.writeFileHeader)
-                it.fullFileName = newFileName
+        if (config.storageMode == LogStorageMode.LOCAL_FILE || config.storageMode == LogStorageMode.BOTH) {
+            config.fileDefinitions.forEach {
+                if (it.active) {
+                    val newFileName = createFile(it.fileName, it.fileExtension, it.writeFileHeader)
+                    it.fullFileName = newFileName
+                }
             }
         }
 
@@ -46,7 +64,7 @@ class FileWriterV2 { // This is just intended to play around, so don't mind the 
             config
         } catch (e: Exception) {
             writeLog("** [ERROR]: Failed to read config for $e")
-            FileWriterConfigV2("Failed_", "", mutableListOf())
+            FileWriterConfigV2("Failed_", "", LogStorageMode.OFF, SqlWriterConfig(), mutableListOf())
         }
     }
     
@@ -89,41 +107,62 @@ class FileWriterV2 { // This is just intended to play around, so don't mind the 
     }
 
     private fun listenGuts(message: String) {
+        if (config.storageMode == LogStorageMode.OFF) {
+            return
+        }
+
         val matchList = patterns.filter { it in message }
         val matchFound = matchList.isNotEmpty()
+
         if (matchFound) {
-            // Temp to just make progress, redo
-//            val files = config.fileDefinitions.filter {
-//                it.patterns.any { it2 -> matchList.contains(it2.messagePattern) }
-//            }
-//
-//            files.forEach {
-//                File(it.fullFileName).writeText(message)
-//            }
-
-
-            //Temp Crap
-            config.fileDefinitions.forEach {file ->
+            config.fileDefinitions.forEach { file ->
                 file.patterns.forEach {
                     val timeStamp = if (file.includeTimeStamp) "${LocalDateTime.now()} " else ""
-//                    var fileMessage = ""
-//                    if (it.findPattern == "") {
-//                        fileMessage = message
-//                    }
+
                     if (matchList.contains(it.findPattern)) {
                         val fileMessage = getMessage(message, it.messagePattern)
-                        File(getFileWithPath(file.fullFileName, config.filesLocation)).appendText("\n$timeStamp$fileMessage")
-                    }
+                        val event = buildParsedLogEvent(
+                            fileId = file.id,
+                            findPattern = it.findPattern,
+                            rawMessage = message,
+                            formattedMessage = fileMessage
+                        )
 
-//                    if (fileMessage.isNotEmpty()) {
-//                        File(getFileWithPath(file.fullFileName, config.filesLocation)).appendText("\n$timeStamp$fileMessage")
-//                    }
+                        if (config.storageMode == LogStorageMode.LOCAL_FILE || config.storageMode == LogStorageMode.BOTH) {
+                            File(getFileWithPath(file.fullFileName, config.filesLocation)).appendText("\n$timeStamp$fileMessage")
+                        }
+
+                        if (config.storageMode == LogStorageMode.SQL || config.storageMode == LogStorageMode.BOTH) {
+                            sqlLogWriter?.write(event)
+                        }
+                    }
                 }
             }
-
-        } else {
-//            val bob = "SF"
         }
+    }
+
+    private fun buildParsedLogEvent(
+        fileId: String,
+        findPattern: String,
+        rawMessage: String,
+        formattedMessage: String
+    ): ParsedLogEvent {
+        val parsedMessage = parser.parseMessage(rawMessage)
+        val username = parser.getValue(parsedMessage, parserMap["USERNAME"]!!)
+        val bits = parser.getValue(parsedMessage, parserMap["BITS"]!!).toIntOrNull()
+        val subPlan = parser.getValue(parsedMessage, parserMap["SUBS"]!!)
+        val userMessage = parser.getValue(parsedMessage, parserMap["USER_MESSAGE"]!!)
+
+        return ParsedLogEvent(
+            fileId = fileId,
+            findPattern = findPattern,
+            rawMessage = rawMessage,
+            formattedMessage = formattedMessage,
+            username = username.takeUnless { it == "[CNF]" },
+            bits = bits,
+            subPlan = subPlan.takeUnless { it == "[CNF]" },
+            userMessage = userMessage.takeUnless { it == "[CNF]" }
+        )
     }
 
     private fun getMessage(message: String, findPattern: String): String {
@@ -157,10 +196,32 @@ class FileWriterV2 { // This is just intended to play around, so don't mind the 
 
     fun writeLineToFile(fileId: String, textToWrite: String) {
         try {
+            if (config.storageMode == LogStorageMode.OFF) {
+                return
+            }
+
             val file = config.fileDefinitions.find { it.id == fileId } ?: throw Exception("File Id $fileId does not exist")
-            File(getFileWithPath(file.fullFileName, config.filesLocation)).appendText("\n$$textToWrite")
+
+            if (config.storageMode == LogStorageMode.LOCAL_FILE || config.storageMode == LogStorageMode.BOTH) {
+                File(getFileWithPath(file.fullFileName, config.filesLocation)).appendText("\n$textToWrite")
+            }
+
+            if (config.storageMode == LogStorageMode.SQL || config.storageMode == LogStorageMode.BOTH) {
+                sqlLogWriter?.write(
+                    ParsedLogEvent(
+                        fileId = fileId,
+                        findPattern = "manual",
+                        rawMessage = textToWrite,
+                        formattedMessage = textToWrite,
+                        username = null,
+                        bits = null,
+                        subPlan = null,
+                        userMessage = textToWrite
+                    )
+                )
+            }
         } catch (e: Exception) {
-            println("***** ERROR: Failed to write to file due to: $e")
+            println("***** ERROR: Failed to write due to: $e")
         }
     }
 
