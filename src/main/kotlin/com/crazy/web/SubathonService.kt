@@ -18,7 +18,7 @@ class SubathonService(private val connection: Connection) {
         val durationFormatted = if (startTime != null && isActive) {
             val duration = Duration.between(startTime, LocalDateTime.now())
             val hours = duration.toHours()
-            val minutes = duration.toMinutes() % 60
+            val minutes = (duration.toMinutes() % 60).toInt()
             String.format("%d hours, %d minutes", hours, minutes)
         } else {
             "Not Running"
