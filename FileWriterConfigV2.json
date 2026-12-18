@@ -17,9 +17,37 @@
       "active": true,
       "patterns": [
         {
+          "findPattern": "has just donated $",
+          "messagePattern": "~USERNAME~ - New Direct Donation: ~USER_MESSAGE~"
+        },
+        {
+          "findPattern": "tipped $",
+          "messagePattern": "~USERNAME~ - New Tip: ~USER_MESSAGE~"
+        }
+      ],
+      "writeFileHeader": true,
+      "includeTimeStamp": true
+    },
+    {
+      "id": "Bits",
+      "fileName": "Bits-Log",
+      "fileExtension": "txt",
+      "active": true,
+      "patterns": [
+        {
           "findPattern": "bits=",
           "messagePattern": "~USERNAME~ - New Bits: ~BITS~ - ~USER_MESSAGE~"
-        },
+        }
+      ],
+      "writeFileHeader": true,
+      "includeTimeStamp": true
+    },
+    {
+      "id": "Sub",
+      "fileName": "Sub-Log",
+      "fileExtension": "txt",
+      "active": true,
+      "patterns": [
         {
           "findPattern": "msg-param-sub-plan=",
           "messagePattern": "~USERNAME~ - New Sub: ~SUBS~  ~USER_MESSAGE~ "

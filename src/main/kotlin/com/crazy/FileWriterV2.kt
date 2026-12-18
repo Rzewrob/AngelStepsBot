@@ -133,7 +133,12 @@ class FileWriterV2 { // This is just intended to play around, so don't mind the 
                         }
 
                         if (config.storageMode == LogStorageMode.SQL || config.storageMode == LogStorageMode.BOTH) {
-                            sqlLogWriter?.write(event)
+                            when (file.id) {
+                                "Bits" -> sqlLogWriter?.write(event.copy(fileId = "Bits"))
+                                "Sub" -> sqlLogWriter?.write(event.copy(fileId = "Sub"))
+                                "Dono" -> sqlLogWriter?.write(event.copy(fileId = "Dono"))
+                                else -> sqlLogWriter?.write(event)
+                            }
                         }
                     }
                 }

@@ -42,15 +42,24 @@ class ParserV2 {
     }
 
     fun getPrivateMessage(map: List<Pair<String, String>>): String? {
-
-        val userMessage1 = "vip"
-        val userMessage2 = "user-type"
-        var privateMessage = getValueInternal(userMessage1, map)
-        if (privateMessage.isNullOrBlank()) {
-            privateMessage = getValueInternal(userMessage2, map)
+        val allText = map.find { it.first == "all-text" }?.second ?: return null
+        
+        // Twitch messages have the format: @tags :user!user@user.tmi.twitch.tv COMMAND #channel :message
+        // Or for USERNOTICE: @tags :tmi.twitch.tv USERNOTICE #channel :message
+        
+        val parts = allText.split(" :", limit = 2)
+        return if (parts.size > 1) {
+            parts[1].trim()
+        } else {
+            // Fallback to old behavior if we can't find the separator
+            val userMessage1 = "vip"
+            val userMessage2 = "user-type"
+            var privateMessage = getValueInternal(userMessage1, map)
+            if (privateMessage.isNullOrBlank()) {
+                privateMessage = getValueInternal(userMessage2, map)
+            }
+            privateMessage?.substringAfter("#")?.substringAfter(" ")?.trim()
         }
-
-        return privateMessage?.substringAfter("#angel_steps")?.trim()
     }
 
 //    fun getStuff(message: String): Triple<String, String, String> {

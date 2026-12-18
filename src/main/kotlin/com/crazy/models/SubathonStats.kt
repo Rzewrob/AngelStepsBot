@@ -1,6 +1,6 @@
 package com.crazy.models
 
-import and kotlinx.serialization.Serializable
+import kotlinx.serialization.Serializable
 
 @Serializable
 data class SubathonStats(

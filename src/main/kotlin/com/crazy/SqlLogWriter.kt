@@ -97,6 +97,8 @@ class SqlLogWriter(
                 "Message" -> insertChatMessage(activeConnection, event)
                 "Dono" -> insertDono(activeConnection, event)
                 "Raffle" -> insertRaffle(activeConnection, event)
+                "Bits" -> insertBitsLog(activeConnection, event)
+                "Sub" -> insertSub(activeConnection, event)
             }
         } catch (e: Exception) {
             println("** [ERROR]: Failed to write SQL log for ${event.fileId} due to: $e")
@@ -140,25 +142,66 @@ class SqlLogWriter(
     }
 
     private fun insertDono(connection: Connection, event: ParsedLogEvent) {
-        if (event.bits != null && event.bits > 0) {
-            insertBitsLog(connection, event)
-        }
-
         val sql = """
             INSERT INTO "${config.schema}"."DonoLogs"
             ("ChatterName", "Amount", "TwitchMessage", "CreatedOn", "UpdatedOn", "Currency", "ChatterID", "MessageID")
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """.trimIndent()
 
+        // Extract amount from message if possible (e.g. "User tipped $5.00")
+        val amountRegex = """\$(\d+\.?\d*)""".toRegex()
+        val userMsg = event.userMessage ?: ""
+        val amountMatch = amountRegex.find(userMsg)
+        val amount = amountMatch?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+
+        // If from StreamElements, extract the actual donor name from the message
+        val donorName = if (event.username?.lowercase() == "streamelements") {
+            // "Pkrock just tipped $1.00 angelstepsGamba"
+            userMsg.split(" just ").firstOrNull() ?: event.username
+        } else {
+            event.username ?: "unknown"
+        }
+
         connection.prepareStatement(sql).use {
-            it.setString(1, event.username ?: "unknown")
-            it.setDouble(2, event.bits?.toDouble() ?: 0.0)
+            it.setString(1, donorName)
+            it.setDouble(2, amount)
             it.setString(3, event.rawMessage.take(2000))
             it.setDate(4, java.sql.Date.valueOf(event.createdOn.toLocalDate()))
             it.setDate(5, java.sql.Date.valueOf(event.createdOn.toLocalDate()))
             it.setInt(6, 1) // Default currency 1
             it.setInt(7, 1) // Default ChatterID
             it.setString(8, "System-Generated")
+            it.executeUpdate()
+        }
+    }
+
+    private fun insertSub(connection: Connection, event: ParsedLogEvent) {
+        val sql = """
+            INSERT INTO "${config.schema}"."SubLogs"
+            ("SubAmount", "ChatterName", "Gifted", "TierCategory", "CreatedOn", "UpdatedOn", "ChatterID")
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """.trimIndent()
+
+        val subPlan = event.subPlan ?: "1000"
+        val tier = when {
+            subPlan.contains("3000") -> 3
+            subPlan.contains("2000") -> 2
+            subPlan.contains("Prime") -> 0
+            else -> 1
+        }
+
+        // Try to extract donor name for gifted subs if needed, 
+        // but typically event.username is the gifter for subgift msg-id
+        val chatterName = event.username ?: "unknown"
+
+        connection.prepareStatement(sql).use {
+            it.setLong(1, 1) // Default sub amount
+            it.setString(2, chatterName)
+            it.setBoolean(3, event.rawMessage.contains("msg-id=subgift") || event.rawMessage.contains("msg-id=submysterygift"))
+            it.setInt(4, tier)
+            it.setDate(5, java.sql.Date.valueOf(event.createdOn.toLocalDate()))
+            it.setDate(6, java.sql.Date.valueOf(event.createdOn.toLocalDate()))
+            it.setInt(7, 1) // Default ChatterID
             it.executeUpdate()
         }
     }
