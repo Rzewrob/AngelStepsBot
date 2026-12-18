@@ -5,6 +5,7 @@ import com.gikk.twirk.events.TwirkListener;
 import com.gikk.twirk.twichcommands.EventShoutouts.StartEventMessages;
 import com.gikk.twirk.twichcommands.Quotebot.Quote;
 import com.gikk.twirk.twichcommands.Quotebot.SetQuote;
+import com.gikk.twirk.twichcommands.rafflecommands.ClearRaffleWinners;
 import com.gikk.twirk.twichcommands.rafflecommands.JoinRaffle;
 import com.gikk.twirk.twichcommands.rafflecommands.Raffle;
 import com.timer.CountDownTimer;
@@ -15,6 +16,7 @@ import java.lang.reflect.Array;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.io.IOException;
+import java.sql.*;
 
 /**Simple example of how Twirk can be used. <br><br>
  * 
@@ -31,16 +33,24 @@ public class BotExample {
 	public int Subcount =0;
 
 	public int seconds = 0;
+	public static String fileForOthers;
 	public static String EventFilename = "AngelEventChat.txt";
 
 
+	public static void main(String[] args) throws IOException, InterruptedException, SQLException {
+		//Setting up DB Conneciton details
+		PreparedStatement ps = null;
+		ResultSet rs = null;
+		 Connection conn = null;
+		 String url = null;
+		 //attemping DB connection and pulling IDs for next avaiable ID.
+        try {
 
-
-
-
-
-	public static void main(String[] args) throws IOException, InterruptedException{
-		//Is rafflebot active
+			conn = SetupDBConnection(conn, url);
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        //Is rafflebot active
 		boolean RaffleActive = true;
 		System.out.println("Welcome to this Bot example. In this example you will be able \n"
 				         + "to send and receive messages from a Twitch chat channel. You will \n"
@@ -52,32 +62,36 @@ public class BotExample {
 		Thread thread = new Thread(watch);
 		Scanner scanner = new Scanner(new InputStreamReader(System.in, StandardCharsets.UTF_8));
 		String channel = scanner.nextLine();
-		System.out.println("Please input file for raffles (i.e winners2.txt)");
+		System.out.println("Enter Unique Raffle Name for new raffle or olderRafflename)");
 		String file = scanner.nextLine();
 
 		
 		final Twirk twirk = new TwirkBuilder(channel, SETTINGS.MY_NICK, SETTINGS.MY_PASS)
 								.setVerboseMode(true)
-								.build();
-
-
+								.build(conn);
+		GrabLatestIds(ps,rs,conn, twirk);
+//All these functions are depreciated with new DB Rework
 		ReadinWinnersFile(file,twirk);
 		Quotesstarter(twirk);
 		List<String> Events = ReadinEventFile();
 
 
 		twirk.addIrcListener( getOnDisconnectListener(twirk) );
-		twirk.addIrcListener(new SetQuote(twirk));
-		twirk.addIrcListener(new Quote(twirk));
-		twirk.addIrcListener( new JoinRaffle(twirk) );
+		twirk.addIrcListener(new Online(twirk));
+//		twirk.addIrcListener( new JoinRaffle(twirk) );
 		twirk.addIrcListener( new Counts(twirk) );
 		twirk.addIrcListener(new PatternTest(twirk));
-		twirk.addIrcListener(new CheerPattern(twirk) );
-		twirk.addIrcListener(new SubPattern(twirk) );
-		twirk.addIrcListener(new Online(twirk));
-		twirk.addIrcListener( new Raffle(twirk,file) );
+		twirk.addIrcListener(new Rigged(twirk));
+		twirk.addIrcListener(new CheerPattern(twirk,conn) );
+		twirk.addIrcListener(new SubPattern(twirk, conn) );
+		twirk.addIrcListener(new DonoPattern(twirk, conn) );    // TO DO DELETE if not used in final version
+//		twirk.addIrcListener( new Raffle(twirk,file, conn) );
+		twirk.addIrcListener(new ClearRaffleWinners(twirk,file));
+
 //		twirk.addIrcListener( new MassShoutout(twirk,channel));
-		twirk.addIrcListener( new StartEventMessages(twirk,Events));
+//		twirk.addIrcListener( new StartEventMessages(twirk,Events));
+//		twirk.addIrcListener(new SetQuote(twirk));
+//		twirk.addIrcListener(new Quote(twirk));
 
 		System.out.println("To reconnect to Twitch, type .reconnect and press Enter");
 		System.out.println("To exit this example, type .quit and press Enter");
@@ -91,7 +105,12 @@ public class BotExample {
 
 			if(".quit".equals(line)) {
 				Quit(twirk);
-				break;
+                try {
+                    conn.close();
+                } catch (SQLException e) {
+                    throw new RuntimeException(e);
+                }
+                break;
 			}
 			else if(".reconnect".equals(line)) {
 				//Close the connection to Twitch, and release all resources. This will fire the onDisconnect method
@@ -100,7 +119,7 @@ public class BotExample {
 			}
 			else if (". ".equals(line))
 			{
-				ToggleRafflebot(twirk,RaffleActive, file);
+				ToggleRafflebot(twirk,RaffleActive, file, conn);
 			}
 			else
 			{
@@ -130,9 +149,11 @@ public class BotExample {
 			}
 		};
 	}
+	//Depreciated Function Reads into a file
 	public static void ReadinWinnersFile (String Filename, Twirk twirk)
 	{
 		//Read in winners to Winners Logic
+		fileForOthers = Filename;
 		FileReader fr=null;
 		try {
 			fr = new FileReader(Filename);
@@ -154,6 +175,11 @@ public class BotExample {
             throw new RuntimeException(e);
         }
     }
+
+	public static void ReadInWinnersfromDB (Twirk twirk, Connection conn)
+	{
+		//Need to work on this.
+	}
 	public static void Quotesstarter (Twirk twirk)
 	{
 
@@ -252,16 +278,16 @@ public class BotExample {
 				System.out.println("**** Unknown Command ****");
 			}
 	}
-	public static void ToggleRafflebot(Twirk twirk, boolean RaffleActive, String file)
+	public static void ToggleRafflebot(Twirk twirk, boolean RaffleActive, String file, Connection conn)
 	{
 		if(RaffleActive)
 		{
-			twirk.removeIrcListener( new Raffle(twirk,file));
+			twirk.removeIrcListener( new Raffle(twirk,file, conn));
 			System.out.println("Raffle Bot Closed");
 		}
 		else
 		{
-			twirk.addIrcListener( new Raffle(twirk,file) );
+			twirk.addIrcListener( new Raffle(twirk,file, conn) );
 			System.out.println("Raffle Bot Openmed");
 		}
 	}
@@ -292,5 +318,91 @@ public class BotExample {
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
+	}
+	public static Connection SetupDBConnection(Connection conn, String url) throws SQLException {
+
+		 url = "jdbc:postgresql://localhost:5432/postgres?user=postgres&password=robot&ssl=false";
+		 conn = DriverManager.getConnection(url);
+		 return conn;
+	}
+	public static void GrabLatestIds (PreparedStatement ps, ResultSet rs, Connection conn,Twirk twirk) throws SQLException {
+//		MessageIDRetrival(ps,rs,conn,twirk);
+//		ChatterIDRetrival(ps,rs,conn,twirk);
+		RaffleIDRetrival(ps,rs,conn,twirk);
+		DonoIDRetrival(ps,rs,conn,twirk);
+		SubIDRetrival(ps,rs,conn,twirk);
+		BitsIDRetrival(ps,rs,conn,twirk);
+	}
+	public static void MessageIDRetrival(PreparedStatement ps, ResultSet rs, Connection conn,Twirk twirk) throws SQLException {
+		String sql = "select max(\"MessageID\") from \"Anglebot\".\"Message\";";
+		ps  = conn.prepareStatement(sql);
+		rs = ps.executeQuery();
+		while(rs.next()) {
+			if(rs.wasNull()){
+				twirk.MessageID = rs.getInt("max(\"MessageID\")");
+				System.out.println("Highest Message Event ID = " + twirk.MessageID);
+			}
+		}
+		rs.close();
+	}
+	public static void ChatterIDRetrival(PreparedStatement ps, ResultSet rs, Connection conn,Twirk twirk) throws SQLException {
+		String sql = "select max(\"ChatterID\") from \"Anglebot\".\"Chatter\";";
+		ps  = conn.prepareStatement(sql);
+		rs = ps.executeQuery();
+		while(rs.next()) {
+			if(rs.wasNull()){
+				twirk.ChatterID = rs.getInt("max(\"ChatterID\")");
+				System.out.println("Highest Chatter Event ID = " + twirk.BitlogID);
+			}
+		}
+		rs.close();
+	}
+	public static void RaffleIDRetrival(PreparedStatement ps, ResultSet rs, Connection conn,Twirk twirk) throws SQLException {
+		String sql = "select max(\"EntryID\") from \"Anglebot\".\"RaffleWinners\";";
+		ps  = conn.prepareStatement(sql);
+		rs = ps.executeQuery();
+		while(rs.next()) {
+			if(rs.wasNull()){
+				twirk.Raffleid = rs.getInt("max(\"EntryID\")");
+				System.out.println("Highest Raffle Event ID = " + twirk.BitlogID);
+			}
+		}
+		rs.close();
+	}
+	public static void DonoIDRetrival(PreparedStatement ps, ResultSet rs, Connection conn,Twirk twirk) throws SQLException {
+		String sql = "select max(\"DonoEventID\") from \"Anglebot\".\"DonoLogs\";";
+		ps  = conn.prepareStatement(sql);
+		rs = ps.executeQuery();
+		while(rs.next()) {
+			if(rs.wasNull()){
+				twirk.DonologId = rs.getInt("max(\"DonoEventID\")");
+				System.out.println("Highest Dono Event ID = " + twirk.BitlogID);
+			}
+		}
+		rs.close();
+	}
+	public static void SubIDRetrival(PreparedStatement ps, ResultSet rs, Connection conn,Twirk twirk) throws SQLException {
+		String sql = "select max(\"SubEventID\") from \"Anglebot\".\"SubLogs\";";
+		ps  = conn.prepareStatement(sql);
+		rs = ps.executeQuery();
+		while(rs.next()) {
+			if(rs.wasNull()){
+				twirk.SublogID = rs.getInt("max(\"SubEventID\")");
+				System.out.println("Highest Sub Event ID = " + twirk.BitlogID);
+			}
+		}
+		rs.close();
+	}
+	public static void BitsIDRetrival(PreparedStatement ps, ResultSet rs, Connection conn,Twirk twirk) throws SQLException {
+		String sql = "select max(\"BitEventID\") from \"Anglebot\".\"Bitslog\";";
+		ps  = conn.prepareStatement(sql);
+		rs = ps.executeQuery();
+		while(rs.next()) {
+			if(rs.wasNull()){
+				twirk.BitlogID = rs.getInt("max(\"BitEventID\")");
+				System.out.println("Highest Bit Event ID = " + twirk.BitlogID);
+			}
+		}
+		rs.close();
 	}
 }

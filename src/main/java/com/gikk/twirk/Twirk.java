@@ -26,8 +26,14 @@ import com.gikk.twirk.types.users.UserstateBuilder;
 import java.io.*;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**Class for communicating with the TwitchIrc chat.<br>
  * To create instances of Twirk, see {@link TwirkBuilder}.<br><br>
@@ -105,10 +111,21 @@ public final class Twirk {
 	public ArrayList<String> AngelQuotes = new ArrayList<String>();
 
 	FileWriterV2 fileWriter;
+	public  int MessageID = 0;
+	public  int ChatterID= 0;
+	public  int BitlogID= 0;
+	public  int DonologId= 0;
+	public  int SublogID= 0;
+	public  int Raffleid= 0;
+
+	Connection TwirkConn;
+	private double donovalue;
+	private int donoCount;
+
 	//***********************************************************************************************
 	//											CONSTRUCTOR
 	//***********************************************************************************************
-	Twirk(TwirkBuilder builder) {
+	Twirk(TwirkBuilder builder, Connection conn) {
 		this.serverAddress = builder.server;
 		this.serverPort = builder.port;
 
@@ -137,6 +154,7 @@ public final class Twirk {
 		this.fileWriter.initFiles(null);
 
 		addIrcListener( new TwirkMaintainanceListener(this) );
+		this.TwirkConn = conn;
 	}
 
 	//***********************************************************************************************
@@ -220,7 +238,7 @@ public final class Twirk {
 	 * in the returned set, and changes to the returned set will not affect the original set.<br><br>
 	 *
 	 * For getting all users online as soon as we connect, and the server has told us who are online,
-	 * see {@link TwirkListener#onNamesList(java.util.Collection)}
+	 * see {@link TwirkListener#onNamesList(Collection)}
 	 *
 	 * Also worth noting is that the set only contains the users names in lower case letters.
 	 *
@@ -298,7 +316,7 @@ public final class Twirk {
 
 		logger.debug("\n\tCreating Twirk resources (threads, sockets...)");
     	if( !resourcesCreated ) {
-            createResources(); //Creates a socket and our input/output threads
+            createResources(TwirkConn); //Creates a socket and our input/output threads
         }
 
 		logger.debug("\tConnecting to Twitch\n");
@@ -385,7 +403,7 @@ public final class Twirk {
 	//***********************************************************************************************
 	//										PRIVATE and PACKAGE
 	//***********************************************************************************************
-	private void createResources() throws IOException{
+	private void createResources(Connection conn) throws IOException{
 		socket = socketFactory.createSocket(serverAddress, serverPort);
     	socket.setSoTimeout(this.pingIntervalSeconds * 1000);
 
@@ -393,7 +411,7 @@ public final class Twirk {
 		reader = new BufferedReader( new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
 
 		this.outThread = new OutputThread(this, queue, reader, writer);
-		this.inThread  = new InputThread(this, reader, writer);
+		this.inThread  = new InputThread(this, reader, writer, conn);
 
 		resourcesCreated  = true;
 	}
@@ -460,7 +478,7 @@ public final class Twirk {
         this.outThread.setMessageDelay(millis);
     }
 
-	void incommingMessage(String line){
+	void incommingMessage(String line, Connection connect){
 		//PING is a bit strange, so we need to handle it separately. And also, we want to respond to a ping
 		//before we do anything else.
 		if ( line.contains("PING") ) {
@@ -483,7 +501,8 @@ public final class Twirk {
 
 			TwitchMessage message = twitchMessageBuilder.build(line);
 
-            //This message is a reply for a capacity request. Just ignore it
+
+					//This message is a reply for a capacity request. Just ignore it
             String s = message.getCommand();
 //			this.fileWriterV1.writeLineToFile(message.getRaw(), FileWriterType.FullDump);
 			this.fileWriter.listen(message.getRaw());
@@ -533,6 +552,89 @@ public final class Twirk {
                     TwitchUser user = twitchUserBuilder.build(message);
                     for(TwirkListener l : listeners ) {
                         l.onPrivMsg(user, message);
+                    }
+					//Setting up Database pulls
+					int ID = 0;
+					String Chatter;
+					ArrayList<String> MessageValues = ripmessagedetails(message);
+					//Checking for issues in messagedetails
+//					for (int i = 0; i < MessageValues.size(); i++)
+//					{
+//						System.out.println(MessageValues.get(i));
+//					}
+					if(!MessageValues.isEmpty() ) {
+						PreparedStatement ps = null;
+						ResultSet rs = null;
+						if(MessageValues.get(3) != null) {
+							String SQLChatterRetrieval = "select \"ChatterName\", \"ChatterID\" from \"Anglebot\".\"Chatter\" where \"ChatterID\" = '" + MessageValues.get(3) + "' ";
+							System.out.println(SQLChatterRetrieval);
+
+							try {
+								ps = connect.prepareStatement(SQLChatterRetrieval);
+								rs = ps.executeQuery();
+								while (rs.next()) {
+									ID = rs.getInt(2);
+									Chatter = rs.getString(1);
+//								System.out.println("ID = " + ID + ". ChatterName = " + Chatter);
+								}
+							} catch (SQLException e) {
+								throw new RuntimeException(e);
+							}
+						}
+						else
+						{
+							String SQLChatterRetrieval = "select \"ChatterName\", \"ChatterID\" from \"Anglebot\".\"Chatter\" where \"ChatterID\" = '" + MessageValues.get(6) + "' ";
+							System.out.println(SQLChatterRetrieval);
+							try {
+								ps = connect.prepareStatement(SQLChatterRetrieval);
+								rs = ps.executeQuery();
+								while (rs.next()) {
+									ID = rs.getInt(2);
+									Chatter = rs.getString(1);
+//								System.out.println("ID = " + ID + ". ChatterName = " + Chatter);
+								}
+							} catch (SQLException e) {
+								throw new RuntimeException(e);
+							}
+						}
+						// 0 = Chat message 1 = tmessage, 2 = Chattername, 3 = UserID, 4 = MessageID, 5 = isSubscriber, 6 = ripped name
+						//Creates chatter for each new private message if above select does not find it in DB.
+                        try {
+							Boolean Comparison = Integer.parseInt(MessageValues.get(3)) == ID;
+							if(!Comparison)
+							{
+								String SQLChatter = "insert into \"Anglebot\".\"Chatter\" " +
+										"(\"ChatterID\",\"ChatterName\",\"Subscriber\",\"GiftSubAmount\",\"DononationAmount\"," +
+										"\"Top3Dono\",\"Top3Gifted\",\"DonoPosition\",\"GiftedPosition\",\"CreatedOn\",\"UpdatedOn\")" +
+										"values ('" + MessageValues.get(3) + "','" + MessageValues.get(2) + "','" + MessageValues.get(5) + "'," + null + "," + null
+										+ "," + null + "," + null + "," + null + "," + null + ",'" + new Date() + "'," + null + ")";
+								System.out.println(SQLChatter);
+								ps = connect.prepareStatement(SQLChatter);
+								ps.execute();
+							}
+                        } catch (SQLException e) {
+                            throw new RuntimeException(e);
+                        }
+						//Documents
+                        try {
+
+							String sqlMessage = "insert into \"Anglebot\".\"Message\" (\"MessageID\",\"TextMessage\",\"RawMessage\",\"ChatterName\",\"ChatterID\",\"CreateOn\")" +
+									"values (?,?,?,?,?,'" + new Date() + "')";
+									//('" + MessageValues.get(4) + "','"  + MessageValues.get(0) + "','" + MessageValues.get(1) + "','"	+ MessageValues.get(2) + "','" + MessageValues.get(3) + "','" + new Date() + "')";
+//							System.out.println(sqlMessage);
+                            ps = connect.prepareStatement(sqlMessage);
+							ps.setString(1,MessageValues.get(4));
+							ps.setString(2,MessageValues.get(0));
+							ps.setString(3,MessageValues.get(1));
+							ps.setString(4,MessageValues.get(2));
+							ps.setInt(5,Integer.parseInt(MessageValues.get(3)));
+							System.out.println(ps.toString());
+							ps.execute();
+							MessageValues.clear();
+
+                        } catch (SQLException e) {
+                            throw new RuntimeException(e);
+                        }
                     }
                     break;
                 }
@@ -690,5 +792,88 @@ public final class Twirk {
 
 	public void setTierPrime(int tierPrime) {
 		TierPrime = tierPrime;
+	}
+
+	public ArrayList<String> ripmessagedetails (TwitchMessage message)
+	{
+		ArrayList<String> MessageDetails = new ArrayList<>();
+		String TMessage = message.getRaw();
+		String ChatMessage = message.getContent();
+//		System.out.println("Testing Message in:: " + TMessage);
+		Pattern p = Pattern.compile("user-type= :(.*?)!");
+		Pattern p5 = Pattern.compile("display-name=(.*?);");
+		Pattern p2 = Pattern.compile("user-id=(.*?);");
+		Pattern p3 = Pattern.compile("id=(.*?);");
+		Pattern p4 = Pattern.compile("subscriber=(\\d);");
+		Matcher m = p.matcher(TMessage);
+		Matcher m5 = p5.matcher(TMessage);
+		Matcher m2  = p2.matcher(TMessage);
+		Matcher m3 = p3.matcher(TMessage);
+		Matcher m4 = p4.matcher(TMessage);
+		// 0 = Chat message 1 = tmessage, 2 = Chattername, 3 = UserID, 4 = MessageID, 5 = isSubscriber
+		MessageDetails.add(ChatMessage);
+		MessageDetails.add(TMessage);
+//		System.out.println("testing group. 1:" + MessageDetails.get(0) + " 2: " + MessageDetails.get(1));
+		if(m.find())
+		{
+			MessageDetails.add(m.group(1));
+//			System.out.println("User type 1: " + m.group(1));
+		}
+		else
+		{
+			MessageDetails.add(null);
+		}
+		if(m2.find())
+		{
+			//Userid
+			MessageDetails.add(m2.group(1));
+//			System.out.println("User ID Matcher 2: " + m2.group(1));
+		}
+		else
+		{
+			MessageDetails.add(null);
+		}
+		if(m3.find())
+		{
+			//MessageId
+			MessageDetails.add(m3.group(1));
+//			System.out.println("ID - Matcher 2: " + m3.group(1));
+		}
+		else
+		{
+			MessageDetails.add(null);
+		}
+		if(m4.find())
+		{
+			//Subsciber
+			MessageDetails.add(m4.group(1));
+//			System.out.println("Subscriber Matcher 3: " + m4.group(1));
+		}
+		else
+		{
+			MessageDetails.add(null);
+		}
+		if(m5.find())
+		{
+			MessageDetails.add((m5.group(1)));
+			//Replaces userID with display name
+		}
+		return MessageDetails;
+	}
+
+	public void setDonoCount(int donoCount) {
+		this.donoCount = donoCount;
+	}
+
+	public int getDonoCount() {
+		return donoCount;
+	}
+
+	public void setDonovalue(double donovalue) {
+		this.donovalue = donovalue;
+	}
+
+	public double getDonovalue() {
+		return donovalue;
 	}
 }

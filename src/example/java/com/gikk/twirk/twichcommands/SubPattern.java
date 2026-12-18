@@ -5,6 +5,11 @@ import com.gikk.twirk.enums.USER_TYPE;
 import com.gikk.twirk.types.usernotice.Usernotice;
 import com.gikk.twirk.types.users.TwitchUser;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Date;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,12 +25,16 @@ public class SubPattern extends SubAny {
     public int Tier1 = 0;
     public int Tier2 = 0;
     public int Tier3 = 0;
+    public int ID = 0;
+    public String Chatter = null;
 
+    public Connection dbConn;
     private final Twirk twirk;
 
-    public SubPattern(Twirk twirk) {
+    public SubPattern(Twirk twirk, Connection conn) {
         super(CommandType.TAG_COMMAND);
         this.twirk = twirk;
+        this.dbConn = conn;
     }
 
     @Override
@@ -43,8 +52,9 @@ public class SubPattern extends SubAny {
         System.out.println("Recongized a Sub from " + sender.getUserName() + " for " + usernotice.getRaw());
         int ChValue = 0;
         int tiervalue =0;
+         PreparedStatement ps = null;
         String TMessage = usernotice.getRaw();
-        System.out.println("Tag = " + TMessage);
+//        System.out.println("Tag = " + TMessage);
         Pattern p = Pattern.compile("msg-param-sub-plan=(\\d*);");
         Pattern Prime = Pattern.compile("msg-param-sub-plan=(.*?);");
         Pattern Tier = Pattern.compile("sTier\\"+"(s\\d*\\)");
@@ -77,6 +87,24 @@ public class SubPattern extends SubAny {
             System.out.println("Tier Prime Count: " + TierPrime);
             twirk.setTierPrime(TierPrime);
             twirk.setSubcount(SubCount);
+            twirk.SublogID +=1;
+            //DB Script to populate Sub log event
+
+
+            try {
+            ReturnChatterID(sender);
+            String SQLChatter = "insert into \"Anglebot\".\"SubLogs\" " +
+                    "(\"SubEventID\",\"SubAmount\",\"GiftedSubCount\",\"ChatterID\",\"ChatterName\"," +
+                    "\"Gifted\",\"TierCategory\",\"CreatedOn\",\"UpdatedOn\")" +
+                    "values ('" + (twirk.SublogID +1)+ "','" + SubCount + "'," + null + ",'" + ID + "','" + Chatter + "'," + false
+                    + "," + 4 +  ",'" + new Date() + "','" + new Date()  + "')";
+                twirk.SublogID += 1;
+            System.out.println(SQLChatter);
+            ps = dbConn.prepareStatement(SQLChatter);
+            ps.execute();
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
         }
         else if(ChValue == 1)
         {
@@ -86,6 +114,20 @@ public class SubPattern extends SubAny {
             twirk.setTier1(Tier1);
             twirk.setSubcount(SubCount);
             // twirk.channelMessage("Count: " + count);
+            try {
+                ReturnChatterID(sender);
+                String SQLChatter = "insert into \"Anglebot\".\"SubLogs\" " +
+                        "(\"SubEventID\",\"SubAmount\",\"GiftedSubCount\",\"ChatterID\",\"ChatterName\"," +
+                        "\"Gifted\",\"TierCategory\",\"CreatedOn\",\"UpdatedOn\")" +
+                        "values ('" + (twirk.SublogID +1)+ "','" + SubCount + "'," + null + ",'" + ID + "','" + Chatter + "'," + false
+                        + "," + 1 +  ",'" + new Date() + "','" + new Date()  + "')";
+                twirk.SublogID += 1;
+                System.out.println(SQLChatter);
+                ps = dbConn.prepareStatement(SQLChatter);
+                ps.execute();
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
         }
         else if (ChValue == 2)
         {
@@ -95,6 +137,20 @@ public class SubPattern extends SubAny {
             twirk.setTier2(Tier2);
             twirk.setSubcount(SubCount);
             // twirk.channelMessage("Count: " + count);
+            try {
+                ReturnChatterID(sender);
+                String SQLChatter = "insert into \"Anglebot\".\"SubLogs\" " +
+                        "(\"SubEventID\",\"SubAmount\",\"GiftedSubCount\",\"ChatterID\",\"ChatterName\"," +
+                        "\"Gifted\",\"TierCategory\",\"CreatedOn\",\"UpdatedOn\")" +
+                        "values ('" + (twirk.SublogID +1)+ "','" + SubCount + "'," + null + ",'" + ID + "','" + Chatter + "'," + false
+                        + "," + 2 +  ",'" + new Date() + "','" + new Date()  + "')";
+                twirk.SublogID += 1;
+                System.out.println(SQLChatter);
+                ps = dbConn.prepareStatement(SQLChatter);
+                ps.execute();
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
 
         }
         else if ( ChValue == 3)
@@ -105,6 +161,21 @@ public class SubPattern extends SubAny {
             twirk.setTier3(Tier3);
             twirk.setSubcount(SubCount);
             // twirk.channelMessage("Count: " + count);
+            try {
+                ReturnChatterID(sender);
+                String SQLChatter = "insert into \"Anglebot\".\"SubLogs\" " +
+                        "(\"SubEventID\",\"SubAmount\",\"GiftedSubCount\",\"ChatterID\",\"ChatterName\"," +
+                        "\"Gifted\",\"TierCategory\",\"CreatedOn\",\"UpdatedOn\")" +
+                        "values ('" + (twirk.SublogID +1)+ "','" + SubCount + "'," + null + ",'" + ID + "','" + Chatter + "'," + false
+                        + "," + 3 +  ",'" + new Date() + "','" + new Date()  + "')";
+
+                twirk.SublogID += 1;
+                System.out.println(SQLChatter);
+                ps = dbConn.prepareStatement(SQLChatter);
+                ps.execute();
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
 
         }
         else
@@ -114,8 +185,80 @@ public class SubPattern extends SubAny {
 
 
     }
-}
+    public void ReturnChatterID(TwitchUser sender)
+    {
+        String SQLChatterRetrieval = "select \"ChatterName\", \"ChatterID\" from \"Anglebot\".\"Chatter\" where \"ChatterName\" = '" + sender + "' ";
+        System.out.println(SQLChatterRetrieval);
 
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            ps = dbConn.prepareStatement(SQLChatterRetrieval);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                ID = rs.getInt(2);
+                Chatter = rs.getString(1);
+//								System.out.println("ID = " + ID + ". ChatterName = " + Chatter);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+}
+/*
+//Setting up Database pulls
+					int ID = 0;
+					String Chatter;
+					ArrayList<String> MessageValues = ripmessagedetails(message);
+					if(!MessageValues.isEmpty()) {
+						String SQLChatterRetrieval = "select \"ChatterName\", \"ChatterID\" from \"Anglebot\".\"Chatter\" where \"ChatterID\" = '" + MessageValues.get(3) + "' ";
+//						System.out.println(SQLChatterRetrieval);
+						PreparedStatement ps = null;
+						ResultSet rs = null;
+						try {
+							ps = connect.prepareStatement(SQLChatterRetrieval);
+							rs = ps.executeQuery();
+							while (rs.next()) {
+								ID = rs.getInt(2);
+								Chatter = rs.getString(1);
+//								System.out.println("ID = " + ID + ". ChatterName = " + Chatter);
+							}
+						} catch (SQLException e) {
+							throw new RuntimeException(e);
+						}
+
+						// 0 = Chat message 1 = tmessage, 2 = Chattername, 3 = UserID, 4 = MessageID, 5 = isSubscriber
+						//Creates chatter for each new private message if above select does not find it in DB.
+                        try {
+							Boolean Comparison = Integer.parseInt(MessageValues.get(3)) == ID;
+							if(!Comparison)
+							{
+								String SQLChatter = "insert into \"Anglebot\".\"Chatter\" " +
+										"(\"ChatterID\",\"ChatterName\",\"Subscriber\",\"GiftSubAmount\",\"DononationAmount\"," +
+										"\"Top3Dono\",\"Top3Gifted\",\"DonoPosition\",\"GiftedPosition\",\"CreatedOn\",\"UpdatedOn\")" +
+										"values ('" + MessageValues.get(3) + "','" + MessageValues.get(2) + "','" + MessageValues.get(5) + "'," + null + "," + null
+										+ "," + null + "," + null + "," + null + "," + null + ",'" + new Date() + "'," + null + ")";
+								System.out.println(SQLChatter);
+								ps = connect.prepareStatement(SQLChatter);
+								ps.execute();
+							}
+                        } catch (SQLException e) {
+                            throw new RuntimeException(e);
+                        }
+						//Documents
+                        try {
+
+							String sqlMessage = "insert into \"Anglebot\".\"Message\" (\"MessageID\",\"TextMessage\",\"RawMessage\",\"ChatterName\",\"ChatterID\",\"CreateOn\")" +
+									"values ('" + MessageValues.get(4) + "','"  + MessageValues.get(0) + "','" + MessageValues.get(1) + "','"
+											+ MessageValues.get(2) + "','" + MessageValues.get(3) + "','" + new Date() + "')";
+							System.out.println(sqlMessage);
+                            ps = connect.prepareStatement(sqlMessage);
+							ps.execute();
+
+                        } catch (SQLException e) {
+                            throw new RuntimeException(e);
+                        }
+                    }*/
 //normal message
 //@badge-info=;badges=broadcaster/1,premium/1;client-nonce=cd024a4840b17637ce39c64f8ea49242;color=#FF0000;display-name=Pkrock;emotes=;first-msg=0;flags=;id=d09f441d-2676-486b-af3d-3ab2ff98ee55;mod=0;returning-chatter=0;
 // room-id=41911856;subscriber=0;tmi-sent-ts=1690442388991;turbo=0;user-id=41911856;user-type= :pkrock!pkrock@pkrock.tmi.twitch.tv PRIVMSG #pkrock :test

@@ -26,7 +26,7 @@ public class MassShoutout extends CommandExampleBase {
 
     public MassShoutout(Twirk twirk, String channel) {
         super(CommandType.CONTENT_COMMAND);
-        this.twirk = twirk;
+        this.twirk = twirk; 
         this.StreamerChannel = channel;
     }
 

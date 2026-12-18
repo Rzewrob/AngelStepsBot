@@ -5,6 +5,11 @@ import com.gikk.twirk.enums.USER_TYPE;
 import com.gikk.twirk.types.twitchMessage.TwitchMessage;
 import com.gikk.twirk.types.users.TwitchUser;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Date;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -39,12 +44,17 @@ public class CheerPattern extends CommandExampleBase {
 
     public int CheerCount = 0;
     public double CheerValue = 0;
+    public int ID = 0;
+    public String Chatter = null;
+
+    public Connection dbConn;
 
     private final Twirk twirk;
 
-    public  CheerPattern(Twirk twirk) {
+    public  CheerPattern(Twirk twirk, Connection Conn) {
         super(CommandType.CONTENT_COMMAND);
         this.twirk = twirk;
+        this.dbConn = Conn;
     }
 
     @Override
@@ -63,6 +73,7 @@ public class CheerPattern extends CommandExampleBase {
     @Override
     protected void performCommand(String command, TwitchUser sender, TwitchMessage message) {
         int ChValue = 0;
+        PreparedStatement ps = null;
         String TMessage = message.toString();
         Pattern p = Pattern.compile("bits="+"(\\d*)");
         Matcher m = p.matcher(TMessage);
@@ -80,6 +91,40 @@ public class CheerPattern extends CommandExampleBase {
         System.out.println("CheerValue: " + CheerValue);
         twirk.setCheerCount(CheerCount);
         twirk.setCheervalue(CheerValue);
+        try {
+            ReturnChatterID(sender);
+            String SQLChatter = "insert into \"Anglebot\".\"Bitslog\" " +
+                    "(\"BitEventID\",\"BitAmount\",\"ChatterID\",\"ChatterName\",\"MessageID\"," +
+                    "\"TwitchMessage\",\"CreatedOn\",\"UpdatedOn\")" +
+                    "values ('" + (twirk.BitlogID +1)+ "','" + ChValue + "'," + ID + "," + Chatter + "," + null
+                    + "," + null +  ",'" + new Date() + "','" + new Date()  + "')";
+            System.out.println(SQLChatter);
+            twirk.BitlogID +=1;
+            System.out.println(SQLChatter);
+            ps = dbConn.prepareStatement(SQLChatter);
+            ps.execute();
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+    public void ReturnChatterID(TwitchUser sender)
+    {
+        String SQLChatterRetrieval = "select \"ChatterName\", \"ChatterID\" from \"Anglebot\".\"Chatter\" where \"ChatterName\" = '" + sender + "' ";
+        System.out.println(SQLChatterRetrieval);
+
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            ps = dbConn.prepareStatement(SQLChatterRetrieval);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                ID = rs.getInt(2);
+                Chatter = rs.getString(1);
+//								System.out.println("ID = " + ID + ". ChatterName = " + Chatter);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
     }
 }
 

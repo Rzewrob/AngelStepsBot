@@ -10,6 +10,7 @@ import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -20,10 +21,13 @@ public class Raffle extends CommandExampleBase {
 	private final Twirk twirk;
 	private String file;
 
-	public Raffle(Twirk twirk, String file) {
+	public Connection dbconn;
+
+	public Raffle(Twirk twirk, String file, Connection conn) {
 		super(CommandType.CONTENT_COMMAND);
 		this.twirk = twirk;
 		this.file = file;
+		this.dbconn = conn;
 	}
 	
 	@Override
@@ -73,7 +77,7 @@ public class Raffle extends CommandExampleBase {
 	public void WriteRaffleLogic (String Winner, String file) throws IOException
 	{
 		FileWriter fw = new FileWriter(file,true);
-		BufferedReader br = new BufferedReader(new FileReader("Winners2.txt"));
+		BufferedReader br = new BufferedReader(new FileReader(file));
 		try {
 			// attach a file to FileWriter
 			if(br.readLine()==null) {

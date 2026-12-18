@@ -1,5 +1,5 @@
 {
-  "filesPrefix": "Dump_",
+  "filesPrefix": "Subathon_",
   "filesLocation": "",
   "fileDefinitions": [
     {
@@ -21,7 +21,7 @@
       "includeTimeStamp": true
     },
     {
-      "id": "Message",
+      "id": "Messages",
       "fileName": "message-Log",
       "fileExtension": "txt",
       "active": true,
@@ -35,7 +35,7 @@
       "includeTimeStamp": false
     },
     {
-      "id": "Full",
+      "id": "FullDump",
       "fileName": "full-Log",
       "fileExtension": "txt",
       "active": true,
@@ -60,6 +60,24 @@
         },
         {
           "findPattern": "pkrockbot!pkrockbot@pkrockbot.tmi.twitch.tv",
+          "messagePattern": "~USERNAME~ - ~USER_MESSAGE~"
+        },
+        {
+          "findPattern": "streamelements!streamelements@streamelements.tmi.twitch.tv",
+          "messagePattern": "~USERNAME~ - ~USER_MESSAGE~"
+        }
+      ],
+      "writeFileHeader": true,
+      "includeTimeStamp": true
+    },
+    {
+      "id": "Mod",
+      "fileName": "Mod-Log",
+      "fileExtension": "txt",
+      "active": true,
+      "patterns": [
+        {
+          "findPattern": "user-type=mod",
           "messagePattern": "~USERNAME~ - ~USER_MESSAGE~"
         }
       ],

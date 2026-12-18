@@ -4,6 +4,7 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
+import java.sql.Connection;
 
 /**Class for handling all incoming IRC traffic (after the initial connection is established). <br><br>
  * 
@@ -19,19 +20,21 @@ class InputThread extends Thread{
 	
 	private boolean isConnected = true;
 	private boolean havePinged = false;
+	public Connection connect = null;
 	
 	//***********************************************************************************************
 	//											CONSTRUCTOR
 	//***********************************************************************************************
-	public InputThread(Twirk connection, BufferedReader reader, BufferedWriter writer){
+	public InputThread(Twirk connection, BufferedReader reader, BufferedWriter writer, Connection conn){
 		this.connection = connection;
 		this.reader  = reader;
+		this.connect = conn;
 		
 		this.setName("Twirk-InputThread");
 	}
 	
 	@Override
-	public void run() {	
+	public void run() {
 		try{
 	        while (isConnected) {
 	            try {
@@ -40,7 +43,7 @@ class InputThread extends Thread{
 	                	havePinged = false;
 	                	
 	                	try{
-		                	connection.incommingMessage(line);
+		                	connection.incommingMessage(line, connect);
 	                	} catch (Exception e) {
 	                		connection.logger.error("Error in handling the incoming Irc Message");
 	                		Util.printError(connection.logger, e);

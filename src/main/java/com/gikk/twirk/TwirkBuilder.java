@@ -12,6 +12,7 @@ import com.gikk.twirk.types.usernotice.UsernoticeBuilder;
 import com.gikk.twirk.types.users.TwitchUserBuilder;
 import com.gikk.twirk.types.users.UserstateBuilder;
 import java.net.Socket;
+import java.sql.Connection;
 import java.util.function.Consumer;
 
 /**Class for creating instances of {@link Twirk}.<br>
@@ -476,7 +477,7 @@ public class TwirkBuilder {
 	 *
 	 * @return A configured Twirk object
 	 */
-	public Twirk build() {
-		return new Twirk(this);
+	public Twirk build(Connection TwirkConn) {
+		return new Twirk(this, TwirkConn);
 	}
 }

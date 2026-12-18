@@ -6,14 +6,18 @@ import com.gikk.twirk.twichcommands.CommandExampleBase;
 import com.gikk.twirk.types.twitchMessage.TwitchMessage;
 import com.gikk.twirk.types.users.TwitchUser;
 
+import static com.gikk.twirk.BotExample.ReadinWinnersFile;
+
 public class ClearRaffleWinners extends CommandExampleBase {
-	private static String PATTERNA = "!ClearWinners";
+	private static String PATTERNA = "c";
 
 	private final Twirk twirk;
+	private String file;
 
-	public ClearRaffleWinners(Twirk twirk) {
-		super(CommandType.CONTENT_COMMAND);
+	public ClearRaffleWinners(Twirk twirk,String file ) {
+		super(CommandType.PREFIX_COMMAND);
 		this.twirk = twirk;
+		this.file = file;
 	}
 	
 	@Override
@@ -26,10 +30,10 @@ public class ClearRaffleWinners extends CommandExampleBase {
 		return USER_TYPE.MOD;
 	}
 
-	@Override
 	protected void performCommand(String command, TwitchUser sender, TwitchMessage message) {
 
-					twirk.OldWinners.clear();
+				twirk.OldWinners.clear();
+				ReadinWinnersFile(file, this.twirk);
 
 
 	}

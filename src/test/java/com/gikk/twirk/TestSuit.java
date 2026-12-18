@@ -40,7 +40,7 @@ public class TestSuit {
         testTwirk = new TwirkBuilder("#testchan", "testbot", "password")
             .setSocketFactory((server, port) -> socket)
             .setSSL(false)
-            .setVerboseMode(false)
+//            .setVerboseMode(false, conn)
             .build();
 
         tl = new TestTwirkListener();
