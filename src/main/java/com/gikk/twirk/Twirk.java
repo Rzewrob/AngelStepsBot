@@ -99,6 +99,8 @@ public final class Twirk {
 	private int Tier1 = 0;
 	private int Tier2 = 0;
 	private int Tier3 = 0;
+	private int donoCount = 0;
+	private double donovalue = 0;
 	public ArrayList<TwitchUser> RaffleUsers = new ArrayList<TwitchUser>();
 	public ArrayList<String> OldWinners = new ArrayList<String>();
 
@@ -690,5 +692,21 @@ public final class Twirk {
 
 	public void setTierPrime(int tierPrime) {
 		TierPrime = tierPrime;
+	}
+
+	public int getDonoCount() {
+		return donoCount;
+	}
+
+	public void setDonoCount(int donoCount) {
+		this.donoCount = donoCount;
+	}
+
+	public double getDonovalue() {
+		return donovalue;
+	}
+
+	public void setDonovalue(double donovalue) {
+		this.donovalue = donovalue;
 	}
 }

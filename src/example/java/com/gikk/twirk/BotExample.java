@@ -11,6 +11,9 @@ import kotlin.Pair;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Scanner;
 import java.io.IOException;
@@ -33,7 +36,7 @@ public class BotExample {
 
 
 
-	public static void main(String[] args) throws IOException, InterruptedException{
+	public static void main(String[] args) throws IOException, InterruptedException, SQLException{
 		System.out.println("Welcome to this Bot example. In this example you will be able \n"
 				         + "to send and receive messages from a Twitch chat channel. You will \n"
 				         + "make all input directly here in the command prompt. \n\n"
@@ -101,6 +104,11 @@ public class BotExample {
 		twirk.addIrcListener(new PatternTest(twirk));
 		twirk.addIrcListener(new CheerPattern(twirk) );
 		twirk.addIrcListener(new SubPattern(twirk) );
+		twirk.addIrcListener(new Online(twirk));
+
+		// Setup Database Logging if desired
+		// Connection conn = DriverManager.getConnection("jdbc:postgresql://localhost:5432/Twitch", "user", "pass");
+		// twirk.addIrcListener(new DatabaseLogger(conn, "Anglebot"));
 
 		System.out.println("To reconnect to Twitch, type .reconnect and press Enter");
 		System.out.println("To exit this example, type .quit and press Enter");
